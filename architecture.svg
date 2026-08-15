@@ -1,0 +1,205 @@
+<svg viewBox="0 0 1400 1150" xmlns="http://www.w3.org/2000/svg" font-family="Menlo, Consolas, monospace">
+  <defs>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7a4fa3"/>
+    </marker>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b8860b"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1400" height="1150" fill="#fbfbf9"/>
+  <text x="700" y="30" font-size="16" font-weight="bold" text-anchor="middle" fill="#222">Thread &amp; Message-Type Colored Flow — Two-Phase Broadcast Routing</text>
+
+  <!-- ============================================================ -->
+  <!-- LEGEND -->
+  <!-- ============================================================ -->
+  <rect x="40" y="50" width="1320" height="220" rx="8" fill="#fff" stroke="#999" stroke-width="1"/>
+  <text x="56" y="72" font-size="12" font-weight="bold" fill="#333">THREAD COLORS (box border/fill) — which thread &amp; its queue</text>
+  <rect x="56" y="82" width="22" height="14" fill="#eaf1fb" stroke="#2f5fa8" stroke-width="1.5"/>
+  <text x="84" y="93" font-size="10" fill="#22344f">Blue = Dispatch Thread (×1) and its ingress queue</text>
+  <rect x="480" y="82" width="22" height="14" fill="#eaf8ea" stroke="#2f8f3f" stroke-width="1.5"/>
+  <text x="508" y="93" font-size="10" fill="#204020">Green = Shard / Business Thread (×N) and its queue</text>
+  <rect x="920" y="82" width="22" height="14" fill="#f5ece0" stroke="#8a5a2f" stroke-width="1.5"/>
+  <text x="948" y="93" font-size="10" fill="#6b3c14">Brown = Maintenance Thread (×1) and its queue</text>
+
+  <text x="56" y="122" font-size="12" font-weight="bold" fill="#333">MESSAGE-TYPE COLORS (numbered circle) — which message category</text>
+  <circle cx="66" cy="140" r="10" fill="#7a4fa3"/>
+  <text x="66" y="144" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+  <text x="86" y="144" font-size="10" fill="#5a3a78">Purple = business message — hashed straight to one shard, never touches Maintenance</text>
+  <circle cx="66" cy="164" r="10" fill="#b8860b"/>
+  <text x="66" y="168" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
+  <text x="86" y="168" font-size="10" fill="#8a6508">Gold = ops message, non-broadcast — goes to Maintenance only, finishes there</text>
+  <circle cx="66" cy="188" r="10" fill="#c0392b"/>
+  <text x="66" y="192" font-size="10" font-weight="bold" text-anchor="middle" fill="#fff">3</text>
+  <text x="86" y="192" font-size="10" fill="#8a2020">Red = broadcast message — prepped on Maintenance (phase 1), then board()-copied to every shard (phase 2)</text>
+  <text x="86" y="212" font-size="10" fill="#8a2020">Red "3'" = the same broadcast message on its 2nd pass through Dispatch (phase already flipped to biz_stage)</text>
+  <text x="56" y="242" font-size="10" fill="#666">Arrow color always matches the message type it is carrying, so you can trace one message end-to-end by color.</text>
+
+  <!-- ============================================================ -->
+  <!-- DISPATCH THREAD (blue) -->
+  <!-- ============================================================ -->
+  <rect x="40" y="320" width="480" height="170" rx="8" fill="#eaf1fb" stroke="#2f5fa8" stroke-width="2"/>
+  <text x="56" y="342" font-size="13" font-weight="bold" fill="#22344f">DISPATCH THREAD ×1</text>
+  <text x="56" y="358" font-size="10" fill="#44567a">dispatch_one() loop: pop ingress queue, call RouteCallback</text>
+
+  <text x="56" y="380" font-size="10" fill="#44567a">ingress queue (first arrival):</text>
+  <rect x="56" y="388" width="30" height="26" fill="#fff" stroke="#2f5fa8"/>
+  <circle cx="71" cy="394" r="9" fill="#7a4fa3"/><text x="71" y="398" font-size="9" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+  <rect x="96" y="388" width="30" height="26" fill="#fff" stroke="#2f5fa8"/>
+  <circle cx="111" cy="394" r="9" fill="#b8860b"/><text x="111" y="398" font-size="9" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
+  <rect x="136" y="388" width="30" height="26" fill="#fff" stroke="#2f5fa8"/>
+  <circle cx="151" cy="394" r="9" fill="#c0392b"/><text x="151" y="398" font-size="9" font-weight="bold" text-anchor="middle" fill="#fff">3</text>
+
+  <text x="56" y="438" font-size="10" fill="#44567a">type 1 -&gt; routed straight to a shard queue</text>
+  <text x="56" y="454" font-size="10" fill="#44567a">types 2 &amp; 3 -&gt; routed to Maintenance first</text>
+  <text x="56" y="474" font-size="10" fill="#44567a">pass 2, type 3' (phase=biz_stage) -&gt; route() fires</text>
+  <text x="66" y="488" font-size="10" fill="#44567a">broadcaster.initiate() -&gt; board() fans into all shards</text>
+
+  <!-- ============================================================ -->
+  <!-- MAINTENANCE THREAD (brown) -->
+  <!-- ============================================================ -->
+  <rect x="40" y="580" width="480" height="220" rx="8" fill="#f5ece0" stroke="#8a5a2f" stroke-width="2"/>
+  <text x="56" y="602" font-size="13" font-weight="bold" fill="#6b3c14">MAINTENANCE THREAD ×1  (conceptually "shard 0")</text>
+
+  <text x="56" y="624" font-size="10" fill="#8a5a2f">maintenance_queue() receives:</text>
+  <rect x="56" y="632" width="30" height="26" fill="#fff" stroke="#8a5a2f"/>
+  <circle cx="71" cy="638" r="9" fill="#b8860b"/><text x="71" y="642" font-size="9" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
+  <rect x="96" y="632" width="30" height="26" fill="#fff" stroke="#8a5a2f"/>
+  <circle cx="111" cy="638" r="9" fill="#c0392b"/><text x="111" y="642" font-size="9" font-weight="bold" text-anchor="middle" fill="#fff">3</text>
+
+  <text x="56" y="684" font-size="10" fill="#8a5a2f">type 2: fully handled here, then done —</text>
+  <text x="66" y="698" font-size="10" fill="#8a5a2f">never reaches IAsyncWaitCoordinator</text>
+
+  <text x="56" y="726" font-size="10" fill="#8a5a2f">type 3: phase1_prepare() — prep work,</text>
+  <text x="66" y="740" font-size="10" fill="#8a5a2f">set phase=biz_stage, re-submit as 3'</text>
+  <rect x="56" y="750" width="34" height="26" fill="#fff" stroke="#8a5a2f"/>
+  <circle cx="73" cy="756" r="9" fill="#c0392b"/><text x="73" y="760" font-size="8" font-weight="bold" text-anchor="middle" fill="#fff">3'</text>
+
+  <!-- ============================================================ -->
+  <!-- SHARD / BUSINESS THREADS (green) x4 -->
+  <!-- ============================================================ -->
+  <text x="680" y="314" font-size="12" font-weight="bold" fill="#204020">4× SHARD / BUSINESS THREAD (each runs independently, none wait on each other)</text>
+
+  <!-- shard 0 -->
+  <rect x="680" y="320" width="150" height="230" rx="8" fill="#eaf8ea" stroke="#2f8f3f" stroke-width="2"/>
+  <text x="692" y="340" font-size="12" font-weight="bold" fill="#204020">Shard 1</text>
+  <text x="692" y="356" font-size="9" fill="#3f5f3f">owns ShardLocalStore</text>
+  <text x="692" y="368" font-size="9" fill="#3f5f3f">(thread_local, lock-free)</text>
+  <text x="692" y="386" font-size="9" fill="#3f5f3f">shard_queue(1):</text>
+  <rect x="692" y="392" width="28" height="24" fill="#fff" stroke="#2f8f3f"/>
+  <circle cx="706" cy="398" r="8" fill="#7a4fa3"/><text x="706" y="402" font-size="8" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+  <rect x="724" y="392" width="28" height="24" fill="#fff" stroke="#2f8f3f"/>
+  <circle cx="738" cy="398" r="9" fill="#c0392b"/><text x="738" y="402" font-size="7" font-weight="bold" text-anchor="middle" fill="#fff">3'</text>
+  <text x="692" y="436" font-size="8" fill="#3f5f3f">type 1: business logic,</text>
+  <text x="692" y="448" font-size="8" fill="#3f5f3f">returns directly</text>
+  <text x="692" y="460" font-size="8" fill="#3f5f3f">(skips coordinator)</text>
+  <text x="692" y="478" font-size="8" fill="#3f5f3f">type 3:</text>
+  <text x="692" y="490" font-size="8" fill="#3f5f3f">phase2_on_shard(1)</text>
+  <text x="692" y="502" font-size="8" fill="#3f5f3f">-&gt; PlainResponse</text>
+  <text x="692" y="514" font-size="8" fill="#3f5f3f">reports via</text>
+  <text x="692" y="526" font-size="8" fill="#3f5f3f">waiter.report(id, resp)</text>
+
+  <!-- shard 1 -->
+  <rect x="850" y="320" width="150" height="230" rx="8" fill="#eaf8ea" stroke="#2f8f3f" stroke-width="2"/>
+  <text x="862" y="340" font-size="12" font-weight="bold" fill="#204020">Shard 2</text>
+  <text x="862" y="356" font-size="9" fill="#3f5f3f">owns ShardLocalStore</text>
+  <text x="862" y="368" font-size="9" fill="#3f5f3f">(thread_local, lock-free)</text>
+  <text x="862" y="386" font-size="9" fill="#3f5f3f">shard_queue(2):</text>
+  <rect x="862" y="392" width="28" height="24" fill="#fff" stroke="#2f8f3f"/>
+  <circle cx="876" cy="398" r="9" fill="#c0392b"/><text x="876" y="402" font-size="7" font-weight="bold" text-anchor="middle" fill="#fff">3'</text>
+  <text x="862" y="482" font-size="8" fill="#3f5f3f">type 3:</text>
+  <text x="862" y="494" font-size="8" fill="#3f5f3f">phase2_on_shard(2)</text>
+  <text x="862" y="506" font-size="8" fill="#3f5f3f">-&gt; PlainResponse</text>
+  <text x="862" y="518" font-size="8" fill="#3f5f3f">reports via</text>
+  <text x="862" y="530" font-size="8" fill="#3f5f3f">waiter.report(id, resp)</text>
+
+  <!-- shard 2 -->
+  <rect x="1020" y="320" width="150" height="230" rx="8" fill="#eaf8ea" stroke="#2f8f3f" stroke-width="2"/>
+  <text x="1032" y="340" font-size="12" font-weight="bold" fill="#204020">Shard 3</text>
+  <text x="1032" y="356" font-size="9" fill="#3f5f3f">owns ShardLocalStore</text>
+  <text x="1032" y="368" font-size="9" fill="#3f5f3f">(thread_local, lock-free)</text>
+  <text x="1032" y="386" font-size="9" fill="#3f5f3f">shard_queue(3):</text>
+  <rect x="1032" y="392" width="28" height="24" fill="#fff" stroke="#2f8f3f"/>
+  <circle cx="1046" cy="398" r="9" fill="#c0392b"/><text x="1046" y="402" font-size="7" font-weight="bold" text-anchor="middle" fill="#fff">3'</text>
+  <text x="1032" y="482" font-size="8" fill="#3f5f3f">type 3:</text>
+  <text x="1032" y="494" font-size="8" fill="#3f5f3f">phase2_on_shard(3)</text>
+  <text x="1032" y="506" font-size="8" fill="#3f5f3f">-&gt; PlainResponse</text>
+  <text x="1032" y="518" font-size="8" fill="#3f5f3f">reports via</text>
+  <text x="1032" y="530" font-size="8" fill="#3f5f3f">waiter.report(id, resp)</text>
+
+  <!-- shard 3 -->
+  <rect x="1190" y="320" width="150" height="230" rx="8" fill="#eaf8ea" stroke="#2f8f3f" stroke-width="2"/>
+  <text x="1202" y="340" font-size="12" font-weight="bold" fill="#204020">Shard 4</text>
+  <text x="1202" y="356" font-size="9" fill="#3f5f3f">owns ShardLocalStore</text>
+  <text x="1202" y="368" font-size="9" fill="#3f5f3f">(thread_local, lock-free)</text>
+  <text x="1202" y="386" font-size="9" fill="#3f5f3f">shard_queue(4):</text>
+  <rect x="1202" y="392" width="28" height="24" fill="#fff" stroke="#2f8f3f"/>
+  <circle cx="1216" cy="398" r="9" fill="#c0392b"/><text x="1216" y="402" font-size="7" font-weight="bold" text-anchor="middle" fill="#fff">3'</text>
+  <text x="1202" y="482" font-size="8" fill="#3f5f3f">type 3:</text>
+  <text x="1202" y="494" font-size="8" fill="#3f5f3f">phase2_on_shard(4)</text>
+  <text x="1202" y="506" font-size="8" fill="#3f5f3f">-&gt; PlainResponse</text>
+  <text x="1202" y="518" font-size="8" fill="#3f5f3f">reports via</text>
+  <text x="1202" y="530" font-size="8" fill="#3f5f3f">waiter.report(id, resp)</text>
+
+  <!-- ============================================================ -->
+  <!-- Coordinator (Layer 2 state, neutral grey) -->
+  <!-- ============================================================ -->
+  <rect x="680" y="580" width="660" height="180" rx="8" fill="#f2f2f2" stroke="#777" stroke-width="1.5"/>
+  <text x="696" y="602" font-size="12" font-weight="bold" fill="#333">IAsyncWaitCoordinator (platform infrastructure, not Dispatch/Shard/Maintenance)</text>
+  <text x="696" y="618" font-size="10" fill="#555">(grey = platform-provided async-wait primitive; how it's implemented is out of scope — only type-3 reaches it)</text>
+  <text x="696" y="640" font-size="10" fill="#444">begin_wait(id, expected=4, timeout, on_done): called first, non-blocking, by Dispatch Thread — before board()</text>
+  <text x="696" y="658" font-size="10" fill="#444">report(): called by each Shard thread once it finishes phase2_on_shard() — hands off the result and</text>
+  <text x="706" y="674" font-size="10" fill="#444">returns immediately; never itself checks completion or runs on_done.</text>
+  <text x="696" y="698" font-size="10" font-weight="bold" fill="#222">on_done(vector&lt;PlainResponse&gt;, completed_fully) fires once, on the platform's own infrastructure</text>
+  <text x="696" y="716" font-size="10" fill="#444">— types 1 and 2 never reach this coordinator; only a type-3 broadcast needs cross-thread aggregation</text>
+
+  <!-- ============================================================ -->
+  <!-- ARROWS -->
+  <!-- ============================================================ -->
+
+  <!-- dispatch -> shard0 direct business route (purple, type 1) -->
+  <path d="M520 405 L680 405" stroke="#7a4fa3" stroke-width="2" marker-end="url(#arrowPurple)" fill="none"/>
+  <text x="530" y="398" font-size="9" fill="#5a3a78">type 1, direct</text>
+
+  <!-- dispatch -> maintenance (gold type 2, red type 3, first pass) -->
+  <path d="M100 490 L100 580" stroke="#b8860b" stroke-width="2" marker-end="url(#arrowGold)" fill="none"/>
+  <path d="M140 490 L140 580" stroke="#c0392b" stroke-width="2" marker-end="url(#arrowRed)" fill="none"/>
+  <text x="170" y="525" font-size="9" fill="#8a2020">types 2 &amp; 3 (1st pass):</text>
+  <text x="170" y="539" font-size="9" fill="#8a2020">phase=NotStarted -&gt; Maintenance</text>
+
+  <!-- maintenance -> dispatch ingress, re-submit type 3' (dashed red loop, far left, stays within canvas) -->
+  <path d="M40 680 C 8 680, 8 400, 40 360" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowRed)" fill="none"/>
+  <text x="20" y="530" font-size="9" fill="#8a2020" transform="rotate(-90 20 530)">re-submit as 3' after phase1_prepare()</text>
+
+  <!-- dispatch (2nd pass) -> board() fan out to all 4 shards (red type 3, thick) -->
+  <path d="M520 440 C 590 380, 630 360, 680 400" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrowRed)" fill="none" opacity="0.85"/>
+  <path d="M520 440 C 620 360, 750 360, 850 400" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrowRed)" fill="none" opacity="0.85"/>
+  <path d="M520 440 C 680 340, 900 340, 1020 400" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrowRed)" fill="none" opacity="0.85"/>
+  <path d="M520 440 C 750 320, 1050 320, 1190 400" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrowRed)" fill="none" opacity="0.85"/>
+  <text x="524" y="292" font-size="9" fill="#8a2020">pass 2: board() copies type 3' into all 4 shard queues</text>
+
+  <!-- shards -> coordinator (red, report) -->
+  <path d="M738 550 L790 580" stroke="#c0392b" stroke-width="1.6" marker-end="url(#arrowRed)" fill="none"/>
+  <path d="M900 550 L900 580" stroke="#c0392b" stroke-width="1.6" marker-end="url(#arrowRed)" fill="none"/>
+  <path d="M1070 550 L1050 580" stroke="#c0392b" stroke-width="1.6" marker-end="url(#arrowRed)" fill="none"/>
+  <path d="M1240 550 L1150 580" stroke="#c0392b" stroke-width="1.6" marker-end="url(#arrowRed)" fill="none"/>
+
+  <!-- ============================================================ -->
+  <!-- KNOWN LIMITATION -->
+  <!-- ============================================================ -->
+  <rect x="40" y="820" width="1300" height="170" rx="8" fill="#fdecea" stroke="#b23b3b" stroke-width="1.5"/>
+  <text x="56" y="844" font-size="13" font-weight="bold" fill="#8a2020">Known limitations — visible directly from this thread/queue picture:</text>
+  <text x="56" y="868" font-size="11" fill="#8a2020">1. No cross-shard transactionality: the 4 green Shard threads each process their own copy of a type-3 broadcast</text>
+  <text x="56" y="884" font-size="11" fill="#8a2020">   message independently, with zero coordination between them while running. If Shard 2 fails or times out,</text>
+  <text x="56" y="900" font-size="11" fill="#8a2020">   Shards 1/3/4 have already committed locally — there is no rollback across shards.</text>
+  <text x="56" y="924" font-size="11" fill="#8a2020">2. on_done() fires on IAsyncWaitCoordinator's own platform infrastructure (see the grey box above) — never on a</text>
+  <text x="56" y="940" font-size="11" fill="#8a2020">   Shard thread, never on Dispatch, never on Maintenance. That's why its parameter is restricted to value-type</text>
+  <text x="56" y="956" font-size="11" fill="#8a2020">   PlainResponse: there is no thread-safe way to hand it a reference into any shard's thread-local memory.</text>
+
+  <text x="40" y="1020" font-size="10" fill="#888">Box color (blue/green/brown) = which thread owns that queue. Numbered circle (purple 1 / gold 2 / red 3) = message</text>
+  <text x="40" y="1036" font-size="10" fill="#888">category flowing through that queue. Arrow color always follows the message type it carries.</text>
+</svg>
